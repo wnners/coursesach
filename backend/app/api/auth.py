@@ -28,8 +28,10 @@ def _user_payload(user):
         "uid": user["uid"],
         "email": user.get("email"),
         "name": user.get("name"),
+        "phone": user.get("phone"),
         "role": user.get("role", "client"),
         "provider": user.get("provider", "password"),
+        "createdAt": user.get("createdAt"),
         "admin": user.get("role") == "admin",
     }
 
@@ -67,7 +69,7 @@ def login():
 @bp.post("/auth/register")
 def register():
     data = required(payload(), ["name", "email", "password"])
-    user = register_user(data["name"], data["email"], data["password"])
+    user = register_user(data["name"], data["email"], data["password"], data.get("phone") or "")
     start_session(user)
     return _session_response(user), 201
 

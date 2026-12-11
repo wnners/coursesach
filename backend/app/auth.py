@@ -10,6 +10,18 @@ from .extensions import db
 from .validation import ApiError
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+PHONE_RE = re.compile(r"^\+?\d{10,15}$")
+
+
+def _iso(value):
+    return value.isoformat() if hasattr(value, "isoformat") else value
+
+
+def normalize_phone(phone):
+    phone = (phone or "").strip().replace(" ", "").replace("-", "")
+    if phone and not PHONE_RE.match(phone):
+        raise ApiError("некорректный телефон")
+    return phone
 
 
 def is_admin():
@@ -27,8 +39,10 @@ def current_user():
         "uid": session.get("uid"),
         "email": session.get("email"),
         "name": session.get("name"),
+        "phone": session.get("phone"),
         "role": session.get("role", "client"),
         "provider": session.get("provider", "password"),
+        "createdAt": session.get("createdAt"),
     }
 
 
@@ -37,8 +51,10 @@ def start_session(user):
     session["uid"] = user["uid"]
     session["email"] = user.get("email")
     session["name"] = user.get("name")
+    session["phone"] = user.get("phone")
     session["role"] = user.get("role", "client")
     session["provider"] = user.get("provider", "password")
+    session["createdAt"] = user.get("createdAt")
     session.permanent = True
 
 
@@ -61,8 +77,10 @@ def admin_session():
         "uid": "admin",
         "email": current_app.config["LOCAL_ADMIN_USER"],
         "name": "Администратор",
+        "phone": "",
         "role": "admin",
         "provider": "local",
+        "createdAt": None,
     }
 
 
@@ -71,8 +89,10 @@ def _user_from_doc(email, data):
         "uid": email.lower(),
         "email": email.lower(),
         "name": data.get("name") or email,
+        "phone": data.get("phone") or "",
         "role": data.get("role", "client"),
         "provider": data.get("provider", "password"),
+        "createdAt": _iso(data.get("createdAt")),
     }
 
 
@@ -96,7 +116,7 @@ def verify_password(email, password):
     return _user_from_doc(email, data)
 
 
-def register_user(name, email, password):
+def register_user(name, email, password, phone=""):
     email = (email or "").strip().lower()
     name = (name or "").strip()
     if not EMAIL_RE.match(email):
@@ -112,6 +132,7 @@ def register_user(name, email, password):
         {
             "email": email,
             "name": name,
+            "phone": normalize_phone(phone),
             "role": "client",
             "provider": "password",
             "passwordHash": generate_password_hash(password),
@@ -120,6 +141,45 @@ def register_user(name, email, password):
         }
     )
     return find_user(email)
+
+
+def update_profile(email, name, phone):
+    email = (email or "").strip().lower()
+    name = (name or "").strip()
+    if not name:
+        raise ApiError("укажите имя")
+    reference = db.collection("users").document(email)
+    if not reference.get().exists:
+        raise ApiError("пользователь не найден", 404)
+    reference.update(
+        {
+            "name": name,
+            "phone": normalize_phone(phone),
+            "updatedAt": server_ts(),
+        }
+    )
+    return find_user(email)
+
+
+def change_password(email, current_password, new_password):
+    if len(new_password or "") < 6:
+        raise ApiError("новый пароль должен быть не короче 6 символов")
+    reference = db.collection("users").document((email or "").lower())
+    snapshot = reference.get()
+    if not snapshot.exists:
+        raise ApiError("пользователь не найден", 404)
+    data = snapshot.to_dict() or {}
+    password_hash = data.get("passwordHash")
+    if not password_hash:
+        raise ApiError("у этого аккаунта нет пароля", 400)
+    if not check_password_hash(password_hash, current_password or ""):
+        raise ApiError("текущий пароль неверен", 400)
+    reference.update(
+        {
+            "passwordHash": generate_password_hash(new_password),
+            "updatedAt": server_ts(),
+        }
+    )
 
 
 def google_user(email, name):

@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import AdminLayout from './app/layouts/AdminLayout'
 import PublicLayout from './app/layouts/PublicLayout'
 import RequireAdmin from './app/layouts/RequireAdmin'
+import Account from './pages/Account'
 import Catalog from './pages/Catalog'
 import Favorites from './pages/Favorites'
 import Gallery from './pages/Gallery'
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="trade-in" element={<TradeIn />} />
         <Route path="gallery" element={<Gallery />} />
         <Route path="favorites" element={<Favorites />} />
+        <Route path="account" element={<Account />} />
         <Route path="login" element={<Login />} />
         <Route path="*" element={<NotFound />} />
       </Route>
