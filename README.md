@@ -1,5 +1,5 @@
 # iStore Trade
-
+https://coursesach.onrender.com/
 Интернет-магазин смартфонов с Trade-In, учётом финансов, парсером объявлений и Telegram-ботом.
 
 Стек: React 19 + Vite, Flask, Firebase Firestore (без биллинга), локальное хранилище фото, Celery + Redis (опционально), Playwright.
