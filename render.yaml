@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: istore-trade
+    name: coursesach
     runtime: python
     plan: free
     buildCommand: pip install -r backend/requirements.txt && npm ci && npm run build
@@ -19,11 +19,11 @@ services:
       - key: LOCAL_ADMIN_USER
         value: adil
       - key: LOCAL_ADMIN_PASSWORD
-        sync: false
+        value: "1234567"
       - key: APP_URL
-        sync: false
+        value: https://coursesach.onrender.com
       - key: CORS_ORIGINS
-        sync: false
+        value: https://coursesach.onrender.com
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
       - key: CLOUDINARY_API_KEY
