@@ -1,0 +1,43 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Secrets and backend
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.venv
+backend/logs
+serviceAccountKey.json
+**/serviceAccountKey.json
+__pycache__
+*.pyc
+.pytest_cache
+.firebase
+backend/uploads/
+!backend/data/valuation.json
+
+# Dependencies and build output kept out of git
+backend/node_modules
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
