@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 
@@ -30,15 +31,19 @@ def init_firebase(app):
             firebase_app = firebase_admin.get_app()
         else:
             path = app.config["FIREBASE_CREDENTIALS_PATH"]
-            if path:
+            raw_json = os.getenv("FIREBASE_CREDENTIALS_JSON", "")
+            if raw_json:
+                credential = credentials.Certificate(json.loads(raw_json))
+            elif path and os.path.isfile(path):
                 credential = credentials.Certificate(path)
             elif os.getenv("FIRESTORE_EMULATOR_HOST"):
                 credential = credentials.AnonymousCredentials()
             else:
                 credential = credentials.ApplicationDefault()
             options = {}
-            if app.config["FIREBASE_PROJECT_ID"]:
-                options["projectId"] = app.config["FIREBASE_PROJECT_ID"]
+            project_id = app.config["FIREBASE_PROJECT_ID"] or os.getenv("GOOGLE_CLOUD_PROJECT", "")
+            if project_id:
+                options["projectId"] = project_id
             firebase_app = firebase_admin.initialize_app(credential, options)
         _firestore = firestore.client(firebase_app)
         app.extensions["firebase"] = firebase_app

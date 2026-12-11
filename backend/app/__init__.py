@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from flask import Flask, jsonify, send_from_directory
@@ -40,6 +41,20 @@ def create_app(config_object=Config):
     @app.get("/uploads/<path:filename>")
     def uploaded_file(filename):
         return send_from_directory(app.config["UPLOAD_DIR"], filename)
+
+    dist_dir = Path(os.getenv("FRONTEND_DIST_DIR", BASE_DIR.parent / "dist"))
+    index_file = dist_dir / "index.html"
+
+    @app.get("/", defaults={"path": ""})
+    @app.get("/<path:path>")
+    def serve_frontend(path):
+        if path.startswith("api/") or path.startswith("uploads/"):
+            return jsonify(error="not found"), 404
+        if path and (dist_dir / path).is_file():
+            return send_from_directory(dist_dir, path)
+        if index_file.is_file():
+            return send_from_directory(dist_dir, "index.html")
+        return jsonify(error="frontend build not found", hints="run npm run build"), 404
 
     @app.errorhandler(ApiError)
     def handle_api_error(error):

@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: istore-trade
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt && npm ci && npm run build
+    startCommand: cd backend && gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FIREBASE_PROJECT_ID
+        value: istore-trade-2251fd
+      - key: FIREBASE_CREDENTIALS_PATH
+        value: /etc/secrets/serviceAccountKey.json
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: LOCAL_ADMIN_USER
+        value: adil
+      - key: LOCAL_ADMIN_PASSWORD
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

@@ -31,6 +31,10 @@ class Config:
     UPLOAD_DIR = os.getenv("UPLOAD_DIR", "uploads")
     PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "")
 
+    CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "")
+    CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "")
+    CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")
+
     LOCAL_ADMIN_USER = os.getenv("LOCAL_ADMIN_USER", "adil")
     LOCAL_ADMIN_PASSWORD = os.getenv("LOCAL_ADMIN_PASSWORD", "1234567")
 

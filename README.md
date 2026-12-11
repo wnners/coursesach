@@ -129,10 +129,19 @@ playwright install chromium
 https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<ДОМЕН>/api/bot/telegram/<TELEGRAM_WEBHOOK_SECRET>
 ```
 
-## Деплой
+## Деплой на Render (бесплатно)
 
-- Firestore остаётся бесплатным.
-- Фото лежат на диске сервера: на хостинге нужен постоянный диск (том), иначе файлы пропадут при перезапуске. Можно вынести на S3-совместимое хранилище позже.
+Flask раздаёт и собранный React (`dist`), и API — один сервис, cookie-сессии работают без настройки доменов.
+
+1. render.com → New → Blueprint → выбери репозиторий `wnners/coursesach` (файл `render.yaml` подхватится сам).
+2. В Render → сервис → Environment заполни:
+   - `LOCAL_ADMIN_PASSWORD` — пароль админа (`1234567` по умолчанию, можно оставить).
+   - `APP_URL` и `CORS_ORIGINS` — адрес сервиса, например `https://istore-trade.onrender.com`.
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` — чтобы фото сохранялись (бесплатный Cloudinary, без карты). Без них фото пишутся на временный диск и пропадают.
+3. Secret File: добавь `serviceAccountKey.json` (Firebase → Service accounts → Generate new private key). Путь уже задан: `/etc/secrets/serviceAccountKey.json`.
+4. Deploy.
+
+Ограничения бесплатного Render: сервис засыпает через 15 минут без трафика (первый заход около минуты), SMTP-порты закрыты (email-уведомления требуют Brevo/Resend), фоновые воркеры недоступны (парсер запускается вручную из админки).
 
 ## Проверки
 
