@@ -1,3 +1,5 @@
+import base64
+import binascii
 import json
 import logging
 import os
@@ -35,11 +37,24 @@ def _secret_candidates(configured_path):
     return result
 
 
+def _parse_credential_env(raw):
+    raw = raw.strip().strip('"').strip("'")
+    try:
+        return json.loads(raw)
+    except ValueError:
+        pass
+    try:
+        decoded = base64.b64decode(raw, validate=True).decode("utf-8")
+        return json.loads(decoded)
+    except (binascii.Error, ValueError, UnicodeDecodeError):
+        raise ValueError("not valid JSON or base64 JSON")
+
+
 def _load_credential(app):
     raw_json = (os.getenv("FIREBASE_CREDENTIALS_JSON") or "").strip()
     if raw_json:
         try:
-            return credentials.Certificate(json.loads(raw_json)), "env:FIREBASE_CREDENTIALS_JSON"
+            return credentials.Certificate(_parse_credential_env(raw_json)), "env:FIREBASE_CREDENTIALS_JSON"
         except ValueError as error:
             logger.warning("FIREBASE_CREDENTIALS_JSON is invalid: %s", error)
     for candidate in _secret_candidates(app.config.get("FIREBASE_CREDENTIALS_PATH")):
