@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth-context'
 export default function Login() {
   const { user, admin, login, register, googleLogin } = useAuth()
   const [mode, setMode] = useState('login')
-  const [form, setForm] = useState({ name: '', email: '', password: '', username: '' })
+  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', username: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [params] = useSearchParams()
@@ -35,7 +35,7 @@ export default function Login() {
       const result =
         mode === 'login'
           ? await login(form.username, form.password)
-          : await register(form.name, form.email, form.password)
+          : await register(form.name, form.email, form.password, form.phone)
       navigate(location.state?.from || (result?.admin ? '/admin' : '/'))
     } catch (authError) {
       setError(authError.message)
@@ -103,6 +103,14 @@ export default function Login() {
               required
               value={form.email}
               onChange={(event) => update('email', event.target.value)}
+            />
+            <input
+              className="input"
+              type="tel"
+              autoComplete="tel"
+              placeholder="Телефон (необязательно)"
+              value={form.phone}
+              onChange={(event) => update('phone', event.target.value)}
             />
             <input
               className="input"

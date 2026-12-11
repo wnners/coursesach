@@ -15,28 +15,72 @@ const conditions = {
   broken: 'На запчасти',
 }
 
-export default function Product() {
-  const { id } = useParams()
-  const { user } = useAuth()
-  const navigate = useNavigate()
-  const favorites = useFavoriteIds()
-  const toggle = useToggleFavorite()
-  const [activeImage, setActiveImage] = useState(0)
-  const [form, setForm] = useState({ name: '', phone: '', comment: '' })
-  const [sent, setSent] = useState('')
-
-  const { data: product, isLoading, error } = useQuery({
-    queryKey: ['product', id],
-    queryFn: () => api(`/api/products/${id}`),
+function BookingForm({ product, user }) {
+  const [form, setForm] = useState({
+    name: user?.name || '',
+    phone: user?.phone || '',
+    comment: '',
   })
+  const [sent, setSent] = useState('')
 
   const booking = useMutation({
     mutationFn: (payload) => api('/api/bookings', { method: 'POST', body: payload }),
     onSuccess: () => {
       setSent('Бронь создана. Мы свяжемся с вами для подтверждения.')
-      setForm({ name: '', phone: '', comment: '' })
+      setForm({ name: user?.name || '', phone: user?.phone || '', comment: '' })
     },
     onError: (mutationError) => setSent(mutationError.message),
+  })
+
+  function submit(event) {
+    event.preventDefault()
+    setSent('')
+    booking.mutate({ ...form, productId: product.id })
+  }
+
+  return (
+    <form className="booking-form card" onSubmit={submit}>
+      <h3>Забронировать на 24 часа</h3>
+      <input
+        className="input"
+        placeholder="Имя"
+        required
+        value={form.name}
+        onChange={(event) => setForm({ ...form, name: event.target.value })}
+      />
+      <input
+        className="input"
+        placeholder="Телефон"
+        required
+        value={form.phone}
+        onChange={(event) => setForm({ ...form, phone: event.target.value })}
+      />
+      <textarea
+        className="input"
+        rows="3"
+        placeholder="Комментарий"
+        value={form.comment}
+        onChange={(event) => setForm({ ...form, comment: event.target.value })}
+      />
+      <button className="btn btn-primary" disabled={booking.isPending}>
+        {booking.isPending ? 'Отправляем…' : 'Забронировать'}
+      </button>
+      {sent && <p className="notice">{sent}</p>}
+    </form>
+  )
+}
+
+export default function Product() {
+  const { id } = useParams()
+  const { user, loading: authLoading } = useAuth()
+  const navigate = useNavigate()
+  const favorites = useFavoriteIds()
+  const toggle = useToggleFavorite()
+  const [activeImage, setActiveImage] = useState(0)
+
+  const { data: product, isLoading, error } = useQuery({
+    queryKey: ['product', id],
+    queryFn: () => api(`/api/products/${id}`),
   })
 
   if (isLoading) return <div className="container section muted">Загрузка…</div>
@@ -52,12 +96,6 @@ export default function Product() {
       return
     }
     toggle.mutate(product.id)
-  }
-
-  function submit(event) {
-    event.preventDefault()
-    setSent('')
-    booking.mutate({ ...form, productId: product.id })
   }
 
   return (
@@ -121,34 +159,11 @@ export default function Product() {
           </div>
 
           {available ? (
-            <form className="booking-form card" onSubmit={submit}>
-              <h3>Забронировать на 24 часа</h3>
-              <input
-                className="input"
-                placeholder="Имя"
-                required
-                value={form.name}
-                onChange={(event) => setForm({ ...form, name: event.target.value })}
-              />
-              <input
-                className="input"
-                placeholder="Телефон"
-                required
-                value={form.phone}
-                onChange={(event) => setForm({ ...form, phone: event.target.value })}
-              />
-              <textarea
-                className="input"
-                rows="3"
-                placeholder="Комментарий"
-                value={form.comment}
-                onChange={(event) => setForm({ ...form, comment: event.target.value })}
-              />
-              <button className="btn btn-primary" disabled={booking.isPending}>
-                {booking.isPending ? 'Отправляем…' : 'Забронировать'}
-              </button>
-              {sent && <p className="notice">{sent}</p>}
-            </form>
+            authLoading ? (
+              <p className="muted">Загрузка формы…</p>
+            ) : (
+              <BookingForm key={user?.uid || 'guest'} product={product} user={user} />
+            )
           ) : (
             <p className="notice">Устройство недоступно для бронирования.</p>
           )}

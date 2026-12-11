@@ -2,7 +2,7 @@ import random
 
 from flask import Blueprint, g, jsonify, request
 
-from ..auth import require_admin
+from ..auth import current_user, require_admin
 from ..db import audit, db, doc_json, server_ts
 from ..services import mailer, telegram
 from ..services.valuation import estimate
@@ -45,9 +45,12 @@ def create_request():
         )
     }
     result = estimate(device)
+    user = current_user()
     code = f"{random.randint(100000, 999999)}"
     record = {
         "code": code,
+        "userId": user["uid"] if user else None,
+        "email": user["email"] if user else None,
         "device": device,
         "estimate": result["estimate"],
         "rangeLow": result["rangeLow"],

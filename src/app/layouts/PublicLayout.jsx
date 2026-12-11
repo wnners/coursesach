@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth-context'
 
 export default function PublicLayout() {
   const { user, admin, logout } = useAuth()
+  const accountPath = admin ? '/admin' : '/account'
 
   return (
     <div className="shell">
@@ -19,12 +20,15 @@ export default function PublicLayout() {
             <NavLink to="/trade-in">Trade-In</NavLink>
             <NavLink to="/gallery">Галерея</NavLink>
             {user && <NavLink to="/favorites">Избранное</NavLink>}
+            {user && !admin && <NavLink to="/account">Кабинет</NavLink>}
             {admin && <NavLink to="/admin">Админка</NavLink>}
           </nav>
           <div className="topbar-actions">
             {user ? (
               <>
-                <span className="muted small">{user.name || user.email}</span>
+                <Link to={accountPath} className="muted small user-link">
+                  {user.name || user.email}
+                </Link>
                 <button type="button" className="btn btn-ghost" onClick={logout}>
                   Выйти
                 </button>
