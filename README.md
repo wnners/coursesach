@@ -143,6 +143,22 @@ Flask раздаёт и собранный React (`dist`), и API — один �
 
 Ограничения бесплатного Render: сервис засыпает через 15 минут без трафика (первый заход около минуты), SMTP-порты закрыты (email-уведомления требуют Brevo/Resend), фоновые воркеры недоступны (парсер запускается вручную из админки).
 
+## Приложение (PWA)
+
+Сайт устанавливается как приложение на Android (Chrome) и iPhone (Safari → «На экран Домой»).
+
+- `public/manifest.webmanifest` — имя, иконки, `display: standalone`, цвета.
+- `public/icons/`: иконки 192, 512, maskable и apple-touch.
+- `vite.config.js` → `vite-plugin-pwa`: при `npm run build` генерируются `dist/sw.js` и `registerSW.js`, кэшируется оболочка; `/api/*` и `/uploads/*` не кэшируются.
+- `public/offline.html` и `OfflineGate` — экран «Нет подключения» с кнопкой «Повторить».
+- `useInstallPrompt` + `InstallApp` — кнопка «Установить приложение» на главной.
+- Темы: светлая и тёмная, переключатель в шапке и админке, выбор хранится в `localStorage`.
+- Адаптив: 360 / 768 / 1920 px; при ширине ≤1024 меню превращается в бургер, на телефонах появляется нижняя навигация.
+
+PWA-функции работают в production-сборке (`npm run build` + `npm run preview` или Flask на Render), в `npm run dev` service worker отключён.
+
+В дальнейшем развитии: Web Push-уведомления и сборка APK через Capacitor.
+
 ## Проверки
 
 ```
