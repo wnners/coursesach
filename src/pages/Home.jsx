@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import ContactLinks from '../components/ContactLinks'
+import InstallApp from '../components/InstallApp'
 import ProductCard from '../components/ProductCard'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
@@ -57,6 +58,7 @@ export default function Home() {
             </div>
           </div>
           <ContactLinks title="Есть телефон на продажу? Напишите напрямую" />
+          <InstallApp />
         </div>
         <div className="hero-panel">
           <div className="hero-panel-inner">

@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import EnvNotice from '../../components/EnvNotice'
+import ThemeToggle from '../../components/ThemeToggle'
 
 const links = [
   { to: '/admin', label: 'Дашборд', end: true },
@@ -27,6 +28,7 @@ export default function AdminLayout() {
             </NavLink>
           ))}
         </nav>
+        <ThemeToggle />
       </aside>
       <section className="admin-content">
         <EnvNotice />
