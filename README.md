@@ -1,13 +1,15 @@
 # iStore Trade
+
 https://coursesach.onrender.com/
+
 Интернет-магазин смартфонов с Trade-In, учётом финансов, парсером объявлений и Telegram-ботом.
 
-Стек: React 19 + Vite, Flask, Firebase Firestore (без биллинга), локальное хранилище фото, Celery + Redis (опционально), Playwright.
+Стек: React 19 + Vite (PWA), Flask, Firebase Firestore (без биллинга), хранилище фото (локально / Cloudinary / Firestore), Celery + Redis (опционально), Playwright.
 
 ## Как устроено
 
 - **Firestore** — единая база: товары, брони, Trade-In, покупки, продажи, расходы, объявления, настройки. Проект `istore-trade-2251fd`, тариф Spark (бесплатный).
-- **Фото** — хранятся на сервере в `backend/uploads/` и раздаются по `/uploads/...`. Загружаются из админки при создании товара, конвертируются в WebP.
+- **Фото** — из админки конвертируются в WebP. В локальной разработке пишутся в `backend/uploads/`; на Render без Cloudinary сохраняются в Firestore (`media`) и раздаются по `/api/media/<id>`; при заданных ключах Cloudinary — загружаются в Cloudinary (`STORAGE_BACKEND` / автовыбор).
 - **Пользователи и админ** — обычные пользователи регистрируются по email или входят через Google, админ входит логином `adil` / `1234567` из `backend/.env`. Сессия на cookie. Firebase Authentication не используется (на Spark он требует биллинга).
 - **Лайки** — авторизованный пользователь ставит ♥ на устройство, список хранится в `favorites` и показывается в разделе «Избранное».
 - **Личный кабинет** — `/account`: профиль (имя, телефон, смена пароля), мои брони с отменой, мои заявки Trade-In с кодом и вилкой оценки, избранное.
@@ -137,7 +139,7 @@ Flask раздаёт и собранный React (`dist`), и API — один �
 2. В Render → сервис → Environment заполни:
    - `LOCAL_ADMIN_PASSWORD` — пароль админа (`1234567` по умолчанию, можно оставить).
    - `APP_URL` и `CORS_ORIGINS` — адрес сервиса, например `https://istore-trade.onrender.com`.
-   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` — чтобы фото сохранялись (бесплатный Cloudinary, без карты). Без них фото пишутся на временный диск и пропадают.
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` — опционально: если заданы, новые фото идут в Cloudinary. Без них на Render фото сохраняются в Firestore (`media`) и не пропадают.
 3. Secret File: добавь `serviceAccountKey.json` (Firebase → Service accounts → Generate new private key). Путь уже задан: `/etc/secrets/serviceAccountKey.json`.
 4. Deploy.
 

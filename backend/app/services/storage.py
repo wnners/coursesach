@@ -1,5 +1,4 @@
 import base64
-import json
 import logging
 import os
 from io import BytesIO
@@ -10,12 +9,15 @@ import httpx
 from flask import current_app
 from PIL import Image, UnidentifiedImageError
 
+from ..db import server_ts
+from ..extensions import db
 from ..validation import ApiError
 
 logger = logging.getLogger(__name__)
 
 ALLOWED_FOLDERS = {"products", "purchases", "trade_ins", "catalog", "listings", "gallery"}
 MAX_SIDE = 1600
+MAX_MEDIA_BYTES = 700_000
 
 
 def upload_root():
@@ -36,30 +38,70 @@ def cloudinary_configured():
     )
 
 
+def storage_backend():
+    if cloudinary_configured():
+        return "cloudinary"
+    configured = (current_app.config.get("STORAGE_BACKEND") or "").strip().lower()
+    if configured in ("cloudinary", "firestore", "local"):
+        return configured
+    if os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_URL"):
+        return "firestore"
+    return "local"
+
+
+def _encode(image, quality):
+    buffer = BytesIO()
+    image.save(buffer, format="WEBP", quality=quality, method=4)
+    return buffer.getvalue(), image.width, image.height
+
+
+def _prepare_webp(file_storage):
+    try:
+        image = Image.open(BytesIO(file_storage.read()))
+        image.thumbnail((MAX_SIDE, MAX_SIDE))
+        if image.mode != "RGB":
+            image = image.convert("RGB")
+    except (UnidentifiedImageError, OSError):
+        raise ApiError("unsupported image file")
+
+    data, width, height = _encode(image, 82)
+    quality = 82
+    while len(data) > MAX_MEDIA_BYTES and quality > 45:
+        quality -= 8
+        data, width, height = _encode(image, quality)
+    if len(data) > MAX_MEDIA_BYTES:
+        resized = image.copy()
+        resized.thumbnail((1024, 1024))
+        data, width, height = _encode(resized, 72)
+    return data, width, height
+
+
 def _cloudinary_upload(file_storage, folder):
     cloud = current_app.config["CLOUDINARY_CLOUD_NAME"]
     api_key = current_app.config["CLOUDINARY_API_KEY"]
     api_secret = current_app.config["CLOUDINARY_API_SECRET"]
-    form = {"upload_preset": "", "folder": folder}
-    files = {"file": (file_storage.filename, file_storage.read())}
+    data, width, height = _prepare_webp(file_storage)
     try:
         response = httpx.post(
             f"https://api.cloudinary.com/v1_1/{cloud}/image/upload",
-            data={key: value for key, value in form.items() if value},
-            files=files,
+            data={"folder": folder},
+            files={"file": ("image.webp", data, "image/webp")},
             auth=(api_key, api_secret),
             timeout=60,
         )
-        data = response.json()
+        payload = response.json()
     except (httpx.HTTPError, ValueError) as error:
         raise ApiError(f"cloudinary upload failed: {error}", 502)
-    if not data.get("secure_url"):
-        raise ApiError(f"cloudinary error: {data.get('error', {}).get('message', 'unknown')}", 502)
+    if not payload.get("secure_url"):
+        raise ApiError(
+            f"cloudinary error: {payload.get('error', {}).get('message', 'unknown')}",
+            502,
+        )
     return {
-        "path": data.get("public_id") or "",
-        "url": data["secure_url"],
-        "width": data.get("width"),
-        "height": data.get("height"),
+        "path": payload.get("public_id") or "",
+        "url": payload["secure_url"],
+        "width": payload.get("width") or width,
+        "height": payload.get("height") or height,
     }
 
 
@@ -79,23 +121,33 @@ def _cloudinary_delete(public_id):
 
 
 def _local_upload(file_storage, folder):
-    try:
-        image = Image.open(BytesIO(file_storage.read()))
-        image.thumbnail((MAX_SIDE, MAX_SIDE))
-        if image.mode != "RGB":
-            image = image.convert("RGB")
-    except (UnidentifiedImageError, OSError):
-        raise ApiError("unsupported image file")
-
-    buffer = BytesIO()
-    image.save(buffer, format="WEBP", quality=82, method=4)
-
+    data, width, height = _prepare_webp(file_storage)
     relative = f"{folder}/{uuid4().hex}.webp"
     target = upload_root() / relative
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(buffer.getvalue())
+    target.write_bytes(data)
+    return {"path": relative, "url": public_url(relative), "width": width, "height": height}
 
-    return {"path": relative, "url": public_url(relative), "width": image.width, "height": image.height}
+
+def _firestore_upload(file_storage, folder):
+    data, width, height = _prepare_webp(file_storage)
+    reference = db.collection("media").document()
+    reference.set(
+        {
+            "data": base64.b64encode(data).decode("ascii"),
+            "contentType": "image/webp",
+            "folder": folder,
+            "width": width,
+            "height": height,
+            "createdAt": server_ts(),
+        }
+    )
+    return {
+        "path": f"media/{reference.id}",
+        "url": f"/api/media/{reference.id}",
+        "width": width,
+        "height": height,
+    }
 
 
 def upload_image(file_storage, folder):
@@ -103,15 +155,23 @@ def upload_image(file_storage, folder):
         raise ApiError("unknown storage folder")
     if not file_storage or not file_storage.filename:
         raise ApiError("file is required")
-    if cloudinary_configured():
+    backend = storage_backend()
+    if backend == "cloudinary":
         return _cloudinary_upload(file_storage, folder)
+    if backend == "firestore":
+        return _firestore_upload(file_storage, folder)
     return _local_upload(file_storage, folder)
 
 
 def delete_image(path):
     if not path:
         return
-    if cloudinary_configured() and "/" in path:
+    if path.startswith("media/"):
+        media_id = path.split("/", 1)[1]
+        if media_id:
+            db.collection("media").document(media_id).delete()
+        return
+    if storage_backend() == "cloudinary":
         _cloudinary_delete(path)
         return
     target = (upload_root() / path).resolve()
@@ -122,3 +182,5 @@ def delete_image(path):
         target.unlink()
     except FileNotFoundError:
         pass
+    except PermissionError:
+        logger.warning("cannot delete image file: %s", target)

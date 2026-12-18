@@ -1,11 +1,13 @@
+import base64
 import os
 from pathlib import Path
 
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, Response, jsonify, send_from_directory
 from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
 
 from .config import BASE_DIR, Config
+from .extensions import db as firestore_db
 from .extensions import init_firebase, is_ready
 from .logging_setup import configure_logging
 from .validation import ApiError
@@ -41,6 +43,20 @@ def create_app(config_object=Config):
     @app.get("/uploads/<path:filename>")
     def uploaded_file(filename):
         return send_from_directory(app.config["UPLOAD_DIR"], filename)
+
+    @app.get("/api/media/<media_id>")
+    def media_file(media_id):
+        snapshot = firestore_db.collection("media").document(media_id).get()
+        if not snapshot.exists:
+            return jsonify(error="not found"), 404
+        data = snapshot.to_dict() or {}
+        try:
+            raw = base64.b64decode(data.get("data", ""))
+        except ValueError:
+            return jsonify(error="not found"), 404
+        response = Response(raw, mimetype=data.get("contentType", "image/webp"))
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 
     dist_dir = Path(os.getenv("FRONTEND_DIST_DIR", BASE_DIR.parent / "dist"))
     index_file = dist_dir / "index.html"

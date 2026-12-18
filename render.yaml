@@ -16,6 +16,8 @@ services:
         value: /etc/secrets/serviceAccountKey.json
       - key: SESSION_COOKIE_SECURE
         value: "true"
+      - key: STORAGE_BACKEND
+        value: firestore
       - key: LOCAL_ADMIN_USER
         value: adil
       - key: LOCAL_ADMIN_PASSWORD
